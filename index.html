@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Погода</title>
+  <style>
+    :root {
+      --bg: #0b0f1a;
+      --text: #e9eef8;
+      --muted: #a0aec0;
+      --accent: #7C4DFF;
+      --radius: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 480px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(8px);
+    }
+    .time {
+      font-size: 28px;
+      font-weight: bold;
+    }
+    .date {
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .weather-icon {
+      font-size: 46px;
+      text-align: center;
+      width: 64px;
+      flex: 0 0 64px;
+    }
+    .weather-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      justify-content: space-between;
+    }
+    .condition {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 8px;
+      min-width: 90px;
+      max-width: calc(100% - 200px);
+      text-align: center;
+    }
+    .condition-label {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1;
+      text-transform: lowercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .condition-full {
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 6px;
+      text-transform: lowercase;
+    }
+    .temp {
+      font-size: 24px;
+      font-weight: bold;
+      text-align: right;
+      min-width: 72px;
+    }
+    .desc {
+      font-size: 14px;
+      color: var(--muted);
+      text-align: right;
+      max-width: 120px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .forecast {
+      display: flex;
+      overflow-x: auto;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .forecast-item {
+      flex: 0 0 auto;
+      min-width: 72px;
+      padding: 8px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 10px;
+      font-size: 12px;
+      text-align: center;
+    }
+    .sync {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* small screen tweaks */
+    @media (max-width: 380px) {
+      .condition-label { font-size: 16px; }
+      .weather-icon { font-size: 40px; width: 56px; flex: 0 0 56px; }
+      .temp { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card" id="timeCard">
+      <div class="time" id="time">--:--:--</div>
+      <div class="date" id="date">-- -- ----</div>
+    </div>
+    <div class="card">
+      <div class="desc" style="font-size:16px;font-weight:900;margin-bottom:8px">Города</div>
+      <div class="weather-main">
+        <div class="weather-icon" id="weatherIcon">☀️</div>
+
+        <!-- added condition area (the empty space you circled) -->
+        <div class="condition" id="condition">
+          <div class="condition-label" id="conditionLabel">загрузка</div>
+          <div class="condition-full" id="conditionFull">загрузка данных...</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+          <div class="temp" id="temp">--°C</div>
+          <div class="desc" id="desc">Загрузка...</div>
+        </div>
+      </div>
+      <div class="meta" id="meta">
+        <span>Ветер: 0 м/с</span>
+        <span>Порывы: 0 м/с</span>
+        <span>💧 0%</span>
+      </div>
+      <div class="forecast" id="forecast"></div>
+    </div>
+    <div class="sync">⏱️ Время синхронизировано (UTC)</div>
+  </div>
+
+<script>
+const timeEl = document.getElementById("time");
+const dateEl = document.getElementById("date");
+const tempEl = document.getElementById("temp");
+const descEl = document.getElementById("desc");
+const iconEl = document.getElementById("weatherIcon");
+const metaEl = document.getElementById("meta");
+const forecastEl = document.getElementById("forecast");
+const conditionLabelEl = document.getElementById("conditionLabel");
+const conditionFullEl = document.getElementById("conditionFull");
+
+const APP_START = new Date("2030-08-15T21:00:00Z").getTime();
+const REAL_START = new Date("2025-08-16T17:20:47Z").getTime();
+const SCALE = 40;
+const hourMs = 3600000;
+
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+}
+
+function emoji(type) {
+  switch(type) {
+    case 'Ясно': return '☀️';
+    case 'Облачно': return '☁️';
+    case 'Переменная облачность': return '⛅';
+    case 'Дождь': return '🌧️';
+    case 'Снег': return '❄️';
+    case 'Гроза': return '⛈️';
+    case 'Туман': return '🌫️';
+    case 'Торнадо': return '🌪️';
+    default: return '🌡️';
+  }
+}
+
+function shortLabel(type) {
+  // produce short, display-friendly label (lowercase)
+  const map = {
+    'Ясно': 'солнечно',
+    'Облачно': 'облачно',
+    'Переменная облачность': 'перем. облачн.',
+    'Дождь': 'дождь',
+    'Снег': 'снег',
+    'Гроза': 'гроза',
+    'Туман': 'туман',
+    'Торнадо': 'торнадо'
+  };
+  return (map[type] || type).toLowerCase();
+}
+
+function pickWeatherRu(month, rng){
+  const season = [12,1,2].includes(month) ? 'winter' : [3,4,5].includes(month) ? 'spring' : [6,7,8].includes(month) ? 'summer' : 'autumn';
+  const weather = {
+    winter: [['Снег', 0.45], ['Облачно', 0.3], ['Ясно', 0.2], ['Туман', 0.04], ['Торнадо', 0.01]],
+    spring: [['Дождь', 0.32], ['Ясно', 0.28], ['Облачно', 0.28], ['Гроза', 0.09], ['Торнадо', 0.03]],
+    summer: [['Ясно', 0.45], ['Переменная облачность', 0.28], ['Гроза', 0.18], ['Дождь', 0.07], ['Торнадо', 0.02]],
+    autumn: [['Облачно', 0.34], ['Дождь', 0.33], ['Ясно', 0.18], ['Туман', 0.12], ['Торнадо', 0.03]]
+  }[season];
+  let acc = 0, r = rng();
+  for (let [w, p] of weather) { acc += p; if (r <= acc) return w; }
+  return 'Ясно';
+}
+
+// shrink text until it fits inside the element width (between min and max font sizes)
+function shrinkToFit(el, opts={max:18, min:10}) {
+  if (!el) return;
+  const parentW = el.clientWidth || el.parentElement.clientWidth || 100;
+  let fs = opts.max;
+  el.style.fontSize = fs + 'px';
+  // if it fits already, done
+  if (el.scrollWidth <= parentW) return;
+  while (fs > opts.min && el.scrollWidth > parentW) {
+    fs -= 1;
+    el.style.fontSize = fs + 'px';
+  }
+}
+
+function tick() {
+  const now = Date.now();
+  const virtualNow = APP_START + (now - REAL_START) * SCALE;
+  const date = new Date(virtualNow);
+
+  // update time
+  timeEl.textContent = date.toISOString().substr(11, 8);
+  const opts = { day: '2-digit', month: 'long', year: 'numeric' };
+  dateEl.textContent = date.toLocaleDateString('ru-RU', opts);
+
+  // update weather
+  const hourIndex = Math.floor(virtualNow / hourMs);
+  const rng = mulberry32(hourIndex);
+  const month = date.getUTCMonth() + 1;
+  const weather = pickWeatherRu(month, rng);
+  const temperature = Math.round(((rng() - 0.5) * 20) + (month >= 6 && month <= 8 ? 24 : month <= 2 ? -5 : 12));
+  const wind = Math.round(3 + rng() * 10);
+  const gust = wind + Math.round(rng() * 6);
+  const humidity = Math.round(40 + rng() * 60);
+
+  iconEl.textContent = emoji(weather);
+  tempEl.textContent = `${temperature}°C`;
+  descEl.textContent = weather;
+  metaEl.innerHTML = `<span>Ветер: ${wind} м/с</span><span>Порывы: ${gust} м/с</span><span>💧 ${humidity}%</span>`;
+
+  // update center condition area (the previously empty space)
+  const short = shortLabel(weather);
+  conditionLabelEl.textContent = short;
+  conditionFullEl.textContent = weather;
+
+  // adjust font sizes to make sure longer names fit nicely
+  // try to shrink the full description first (it usually longer)
+  conditionFullEl.style.fontSize = ''; // reset
+  conditionLabelEl.style.fontSize = ''; // reset
+  // small timeout to let layout update; safe inside animation frame loop
+  requestAnimationFrame(() => {
+    shrinkToFit(conditionFullEl, {max:13, min:10});
+    // if label is too long, shrink it too
+    shrinkToFit(conditionLabelEl, {max:18, min:12});
+  });
+
+  // update forecast
+  forecastEl.innerHTML = "";
+  for (let i = 1; i <= 5; i++) {
+    const idx = hourIndex + i;
+    const r = mulberry32(idx);
+    const t = Math.round(((r() - 0.5) * 20) + 12);
+    const m = ((month - 1 + Math.floor(i/24)) % 12) + 1;
+    const w = pickWeatherRu(m, r);
+    const d = new Date(idx * hourMs);
+    const h = String(d.getUTCHours()).padStart(2, '0');
+    const D = String(d.getUTCDate()).padStart(2, '0') + "." + String(d.getUTCMonth() + 1).padStart(2, '0');
+    const el = document.createElement("div");
+    el.className = "forecast-item";
+    // ensure long names here also don't overflow by using shortLabel when needed
+    const wShort = shortLabel(w);
+    el.innerHTML = `${h}:00<br>${D}<br>${t}°C<br>${wShort}`;
+    forecastEl.appendChild(el);
+  }
+
+  requestAnimationFrame(tick);
+}
+
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
